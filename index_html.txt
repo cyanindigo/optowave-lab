@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OptoWave Lab｜光電子學・光纖與波導互動模擬實驗室</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&family=Noto+Sans+TC:wght@400;500;600;700;800&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .font-mono-num {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+    .lab-card {
+      background: #ffffff;
+      border: 1px solid rgba(226, 232, 240, 0.95);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04), 0 4px 12px rgba(15, 23, 42, 0.03);
+    }
+    .bench-canvas {
+      background: radial-gradient(circle at 50% 50%, #111c33 0%, #090f1d 100%);
+      border: 1px solid #1e293b;
+    }
+    .tab-active {
+      background-color: #1d4ed8;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(29, 78, 216, 0.28);
+    }
+    .preset-active {
+      background-color: #1e293b;
+      color: #ffffff;
+      border-color: #1e293b;
+    }
+    input[type="range"] {
+      accent-color: #2563eb;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <i data-lucide="waves" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">OptoWave Lab</h1>
+          <p class="text-[11px] text-slate-500 hidden sm:block">光電子學・階躍光纖、平面波導漸逝場與色散互動模擬實驗室</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <div id="regime-badge" class="px-3 py-1.5 rounded-full text-xs font-bold border bg-emerald-50 text-emerald-800 border-emerald-200">
+          單模態 (SMF)
+        </div>
+        <button id="btn-reset-params" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+          <span class="hidden sm:inline">重設參數</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Presets & Navigation Tabs -->
+    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <div class="inline-flex p-1 rounded-xl bg-slate-200/75 gap-1 self-start" role="tablist">
+        <button type="button" data-tab="fiber" class="tab-btn tab-active px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold transition inline-flex items-center gap-1.5">
+          <i data-lucide="git-commit-horizontal" class="w-4 h-4"></i>
+          <span>光纖全反射與模態</span>
+        </button>
+        <button type="button" data-tab="waveguide" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition inline-flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-4 h-4"></i>
+          <span>平面波導與漸逝波</span>
+        </button>
+        <button type="button" data-tab="dispersion" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 hover:text-slate-900 transition inline-flex items-center gap-1.5">
+          <i data-lucide="bar-chart-3" class="w-4 h-4"></i>
+          <span>色散與 GRIN 頻寬</span>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span class="text-[11px] font-bold text-slate-500 mr-1">標準光纖預設：</span>
+        <button type="button" data-preset="smf1550" class="preset-btn preset-active px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition">SMF-28 (1550 nm)</button>
+        <button type="button" data-preset="smf1310" class="preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 text-xs font-semibold transition">SMF-28 (1310 nm)</button>
+        <button type="button" data-preset="mmf850" class="preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 text-xs font-semibold transition">MMF 50/125 (850 nm)</button>
+        <button type="button" data-preset="slab" class="preset-btn px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-700 hover:border-slate-400 text-xs font-semibold transition">SiO₂ 平面波導 (1.55 μm)</button>
+      </div>
+    </div>
+
+    <!-- Shared Parameter Control Deck + Live KPIs -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: Parameter Sliders -->
+      <aside class="lg:col-span-4 lab-card rounded-2xl p-5 space-y-4">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h2 class="text-sm font-extrabold text-slate-900 flex items-center gap-1.5">
+            <i data-lucide="sliders" class="w-4 h-4 text-blue-700"></i>
+            <span>光學結構參數</span>
+          </h2>
+          <span id="wavelength-swatch" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+            <span id="wavelength-dot" class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+            <span id="wavelength-band">C-Band 紅外光</span>
+          </span>
+        </div>
+
+        <!-- n1 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="slider-n1" class="font-bold text-slate-700">纖核折射率 n₁</label>
+            <span id="val-n1" class="font-mono-num font-bold text-blue-700">1.468</span>
+          </div>
+          <input id="slider-n1" type="range" min="1.420" max="1.620" step="0.001" value="1.468" class="w-full" />
+        </div>
+
+        <!-- n2 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="slider-n2" class="font-bold text-slate-700">包層折射率 n₂（須 &lt; n₁）</label>
+            <span id="val-n2" class="font-mono-num font-bold text-blue-700">1.463</span>
+          </div>
+          <input id="slider-n2" type="range" min="1.380" max="1.600" step="0.001" value="1.463" class="w-full" />
+        </div>
+
+        <!-- Core radius a -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="slider-a" class="font-bold text-slate-700">纖核半徑 a（波導半厚 d/2）</label>
+            <span id="val-a" class="font-mono-num font-bold text-blue-700">4.1 μm</span>
+          </div>
+          <input id="slider-a" type="range" min="1.0" max="30.0" step="0.1" value="4.1" class="w-full" />
+        </div>
+
+        <!-- Wavelength lambda0 -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="slider-lambda" class="font-bold text-slate-700">自由空間波長 λ₀</label>
+            <span id="val-lambda" class="font-mono-num font-bold text-blue-700">1550 nm</span>
+          </div>
+          <input id="slider-lambda" type="range" min="450" max="1700" step="10" value="1550" class="w-full" />
+        </div>
+
+        <!-- Launch Angle theta_i -->
+        <div class="space-y-1 pt-2 border-t border-slate-100">
+          <div class="flex justify-between text-xs">
+            <label for="slider-theta" class="font-bold text-slate-700">端面入射角 θᵢ（空氣 n₀ = 1）</label>
+            <span id="val-theta" class="font-mono-num font-bold text-emerald-700">5.0°</span>
+          </div>
+          <input id="slider-theta" type="range" min="0.5" max="45.0" step="0.5" value="5.0" class="w-full" />
+          <div class="flex justify-between text-[11px] text-slate-400">
+            <span>0.5°（近軸）</span>
+            <span id="theta-hint" class="font-semibold text-emerald-700">滿足全反射</span>
+            <span>45°（大角度）</span>
+          </div>
+        </div>
+
+        <!-- Live Formula Box -->
+        <div class="rounded-xl bg-slate-900 text-slate-100 p-3.5 space-y-1.5 text-[11px] font-mono-num">
+          <div class="text-slate-400 font-sans text-[10px] font-bold uppercase tracking-wider">即時公式代入（Kasap Ch. 2）</div>
+          <div>NA = √(n₁² − n₂²) = <span id="eq-na" class="text-sky-300 font-bold">0.121</span></div>
+          <div>V = (2πa / λ₀)·NA = <span id="eq-v" class="text-amber-300 font-bold">2.011</span></div>
+          <div>θ_c = sin⁻¹(n₂/n₁) = <span id="eq-tc" class="text-emerald-300 font-bold">85.27°</span></div>
+          <div>λ_c (LP₁₁) = 2πa·NA / 2.405 = <span id="eq-lc" class="text-violet-300 font-bold">1296 nm</span></div>
+        </div>
+      </aside>
+
+      <!-- Right: Dynamic Tab Panels -->
+      <div class="lg:col-span-8 space-y-5">
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="lab-card rounded-xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">數值孔徑 NA</div>
+            <div id="kpi-na" class="text-xl font-extrabold font-mono-num text-slate-900 mt-0.5">0.121</div>
+            <div id="kpi-ta" class="text-[11px] text-slate-500">接受角 θₐ = 6.95°</div>
+          </div>
+          <div class="lab-card rounded-xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">歸一化頻率 V 值</div>
+            <div id="kpi-v" class="text-xl font-extrabold font-mono-num text-blue-700 mt-0.5">2.011</div>
+            <div id="kpi-v-status" class="text-[11px] font-semibold text-emerald-700">V &lt; 2.405（單模）</div>
+          </div>
+          <div class="lab-card rounded-xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">導引模態數 M</div>
+            <div id="kpi-modes" class="text-xl font-extrabold font-mono-num text-slate-900 mt-0.5">1</div>
+            <div id="kpi-mfd" class="text-[11px] text-slate-500">MFD ≈ 10.1 μm</div>
+          </div>
+          <div class="lab-card rounded-xl p-3.5">
+            <div class="text-[11px] font-semibold text-slate-500">相對折射率差 Δ</div>
+            <div id="kpi-delta" class="text-xl font-extrabold font-mono-num text-slate-900 mt-0.5">0.34%</div>
+            <div id="kpi-disp" class="text-[11px] text-slate-500">模間色散 0 ns/km</div>
+          </div>
+        </div>
+
+        <!-- ==================== PANEL 1: FIBER RAY OPTICS ==================== -->
+        <section id="panel-fiber" class="space-y-4">
+          <div class="lab-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900">階躍折射率光纖・全反射（TIR）光路模擬台</h2>
+                <p class="text-xs text-slate-500">拖曳「端面入射角 θᵢ」觀察光線在臨界角 θ_c 內外從全反射轉為漏光折射的瞬間</p>
+              </div>
+              <div id="tir-pill" class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">
+                全反射導引中 (θ &gt; θ_c)
+              </div>
+            </div>
+
+            <div class="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden bench-canvas">
+              <canvas id="fiberCanvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">界面入射角 θ vs 臨界角 θ_c</div>
+                <div id="ray-angles" class="font-mono-num font-bold text-slate-900 mt-1">θ = 86.60° &gt; θ_c = 85.27°</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">單次反射前進軸向步距</div>
+                <div id="ray-bounce" class="font-mono-num font-bold text-slate-900 mt-1">137.9 μm / bounce</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">波向量軸向分量 β = k₁ sinθ</div>
+                <div id="ray-beta" class="font-mono-num font-bold text-slate-900 mt-1">5.940 rad/μm</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PANEL 2: PLANAR WAVEGUIDE & EVANESCENT ==================== -->
+        <section id="panel-waveguide" class="hidden space-y-4">
+          <div class="lab-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900">對稱平面介電波導・TEₘ 模態場形與漸逝波穿透深度 δ</h2>
+                <p class="text-xs text-slate-500">依據截止條件 Vₘ = m·(π/2) 數值求解特徵方程式，即時繪製 E_y(x) 與包層指數衰減尾翼</p>
+              </div>
+              <div id="wg-mode-count" class="px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-800">
+                共 2 個 TE 導引模態
+              </div>
+            </div>
+
+            <!-- Mode Selector Chips -->
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-xs font-bold text-slate-600 mr-1">切換檢視模態：</span>
+              <div id="mode-selector-row" class="flex flex-wrap gap-1.5"></div>
+            </div>
+
+            <div class="relative w-full h-72 sm:h-80 rounded-xl overflow-hidden bench-canvas">
+              <canvas id="waveguideCanvas" class="w-full h-full block"></canvas>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">目前檢視模態</div>
+                <div id="wg-cur-mode" class="font-mono-num font-bold text-blue-700 mt-1">TE₀ (偶對稱)</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">模態傳播角 θₘ</div>
+                <div id="wg-theta-m" class="font-mono-num font-bold text-slate-900 mt-1">87.4°</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">漸逝波穿透深度 δ = 1/α₂</div>
+                <div id="wg-delta" class="font-mono-num font-bold text-amber-700 mt-1">1.82 μm</div>
+              </div>
+              <div class="rounded-xl bg-slate-50 border border-slate-200/80 p-3">
+                <div class="text-slate-500 font-semibold">有效折射率 n_eff = β/k₀</div>
+                <div id="wg-neff" class="font-mono-num font-bold text-emerald-700 mt-1">1.4665</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== PANEL 3: DISPERSION & GRIN ==================== -->
+        <section id="panel-dispersion" class="hidden space-y-4">
+          <div class="lab-card rounded-2xl p-4 sm:p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900">光纖色散分析與 Step-Index vs. GRIN 頻寬比較</h2>
+                <p class="text-xs text-slate-500">調整傳輸距離 L 與光源譜寬 Δλ（LED vs 雷射），即時比較脈衝展寬與最大傳輸速率</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-slate-50 rounded-xl p-3.5 border border-slate-200/80">
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <label for="slider-length" class="font-bold text-slate-700">光纖傳輸距離 L</label>
+                  <span id="val-length" class="font-mono-num font-bold text-blue-700">10 km</span>
+                </div>
+                <input id="slider-length" type="range" min="1" max="100" step="1" value="10" class="w-full" />
+              </div>
+              <div class="space-y-1">
+                <div class="flex justify-between text-xs">
+                  <label for="slider-dlambda" class="font-bold text-slate-700">光源譜寬 Δλ（雷射 0.1–2 nm / LED 30–50 nm）</label>
+                  <span id="val-dlambda" class="font-mono-num font-bold text-blue-700">2.0 nm</span>
+                </div>
+                <input id="slider-dlambda" type="range" min="0.1" max="50" step="0.1" value="2.0" class="w-full" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div class="rounded-xl bg-blue-50 border border-blue-200 p-3.5">
+                <div class="text-blue-700 font-bold">階躍折射率 (Step-Index) 總展寬</div>
+                <div id="disp-step-total" class="text-lg font-extrabold font-mono-num text-blue-950 mt-1">0.34 ns</div>
+                <div id="disp-step-bw" class="text-[11px] text-blue-800 mt-0.5">估算最高速率：≈ 735 Mbps</div>
+              </div>
+              <div class="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+                <div class="text-emerald-700 font-bold">拋物線漸變折射率 (GRIN) 總展寬</div>
+                <div id="disp-grin-total" class="text-lg font-extrabold font-mono-num text-emerald-950 mt-1">0.34 ns</div>
+                <div id="disp-grin-bw" class="text-[11px] text-emerald-800 mt-0.5">估算最高速率：≈ 735 Mbps</div>
+              </div>
+              <div class="rounded-xl bg-amber-50 border border-amber-200 p-3.5">
+                <div class="text-amber-800 font-bold">目前波長 λ₀ 總色度色散 D(λ)</div>
+                <div id="disp-chromatic-d" class="text-lg font-extrabold font-mono-num text-amber-950 mt-1">+17.0 ps/(nm·km)</div>
+                <div class="text-[11px] text-amber-800 mt-0.5">矽氧光纖零色散點約於 1310 nm</div>
+              </div>
+            </div>
+
+            <div class="relative h-64">
+              <canvas id="dispersionChart"></canvas>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const C_SPEED = 2.99792458e8; // m/s
+
+    const PRESETS = {
+      smf1550: { n1: 1.468, n2: 1.463, a: 4.1, lambda: 1550, theta: 5.0 },
+      smf1310: { n1: 1.468, n2: 1.463, a: 4.1, lambda: 1310, theta: 5.0 },
+      mmf850:  { n1: 1.480, n2: 1.460, a: 25.0, lambda: 850, theta: 10.0 },
+      slab:    { n1: 1.500, n2: 1.460, a: 3.0, lambda: 1550, theta: 12.0 }
+    };
+
+    let state = {
+      activeTab: 'fiber',
+      n1: 1.468,
+      n2: 1.463,
+      a: 4.1,         // um
+      lambda: 1550,   // nm
+      theta: 5.0,     // external launch angle deg
+      selectedMode: 0,
+      lengthKm: 10,
+      dLambdaNm: 2.0
+    };
+
+    let dispersionChart = null;
+
+    function wavelengthToColor(nm) {
+      if (nm < 490) return { hex: '#38bdf8', label: '藍光可見波段' };
+      if (nm < 565) return { hex: '#34d399', label: '綠光可見波段' };
+      if (nm < 600) return { hex: '#fbbf24', label: '黃橙可見波段' };
+      if (nm < 750) return { hex: '#f43f5e', label: '紅光可見波段' };
+      if (nm < 1260) return { hex: '#fb7185', label: '近紅外 (850 nm 視窗)' };
+      if (nm < 1360) return { hex: '#c084fc', label: 'O-Band (1310 nm 零色散)' };
+      return { hex: '#f43f5e', label: 'C/L-Band (1550 nm 低損耗)' };
+    }
+
+    // Solve symmetric planar waveguide TE modes:
+    // V * sqrt(1 - b) = m * pi/2 + atan(sqrt(b / (1 - b)))  where b = (n_eff^2 - n2^2)/(n1^2 - n2^2) in (0, 1)
+    function solvePlanarTEModes(n1, n2, aUm, lambdaNm) {
+      const lamUm = lambdaNm / 1000;
+      const na = Math.sqrt(Math.max(1e-9, n1 * n1 - n2 * n2));
+      const V = (2 * Math.PI * aUm / lamUm) * na;
+      const maxM = Math.floor((2 * V) / Math.PI);
+      const modes = [];
+      const count = Math.min(maxM + 1, 12); // display up to 12 modes cleanly
+
+      for (let m = 0; m < count; m++) {
+        // f(b) = V * sqrt(1 - b) - atan(sqrt(b / (1 - b))) - m * pi / 2
+        // f(0+) = V - m*pi/2 > 0; f(1-) = -pi/2 - m*pi/2 < 0
+        let lo = 1e-9;
+        let hi = 1 - 1e-9;
+        for (let iter = 0; iter < 50; iter++) {
+          const mid = 0.5 * (lo + hi);
+          const f = V * Math.sqrt(1 - mid) - Math.atan(Math.sqrt(mid / (1 - mid))) - (m * Math.PI) / 2;
+          if (f > 0) lo = mid;
+          else hi = mid;
+        }
+        const b = 0.5 * (lo + hi);
+        const neff = Math.sqrt(n2 * n2 + b * (n1 * n1 - n2 * n2));
+        const sinTheta = Math.min(1, neff / n1);
+        const thetaRad = Math.asin(sinTheta);
+        const k0 = (2 * Math.PI) / lamUm; // rad / um
+        const kappa = k0 * Math.sqrt(Math.max(0, n1 * n1 - neff * neff));
+        const alpha2 = k0 * Math.sqrt(Math.max(1e-9, neff * neff - n2 * n2));
+        const deltaUm = 1 / alpha2;
+        modes.push({
+          m,
+          parity: m % 2 === 0 ? '偶對稱' : '奇對稱',
+          b,
+          neff,
+          thetaDeg: (thetaRad * 180) / Math.PI,
+          kappa,
+          alpha2,
+          deltaUm
+        });
+      }
+      return { V, totalModes: maxM + 1, modes };
+    }
+
+    // Silica chromatic dispersion approximation D(lambda) in ps/(nm*km)
+    function silicaChromaticD(lambdaNm) {
+      // Standard Sellmeier-like zero-dispersion around 1310 nm, ~17 ps/(nm*km) at 1550 nm
+      const l = lambdaNm / 1000; // um
+      const l0 = 1.310;
+      const S0 = 0.088; // ps/(nm^2 * km)
+      return (S0 / 4) * (l - Math.pow(l0, 4) / Math.pow(l, 3)) * 1000;
+    }
+
+    function computeMetrics() {
+      const { n1, n2, a, lambda, theta } = state;
+      const lamUm = lambda / 1000;
+      const na = Math.sqrt(Math.max(0.0001, n1 * n1 - n2 * n2));
+      const thetaAcceptRad = Math.asin(Math.min(1, na));
+      const thetaAcceptDeg = (thetaAcceptRad * 180) / Math.PI;
+      const thetaCritRad = Math.asin(Math.min(1, n2 / n1));
+      const thetaCritDeg = (thetaCritRad * 180) / Math.PI;
+
+      const thetaIRad = (theta * Math.PI) / 180;
+      const thetaTRad = Math.asin(Math.min(1, Math.sin(thetaIRad) / n1));
+      const thetaBoundaryDeg = 90 - (thetaTRad * 180) / Math.PI;
+      const isTIR = thetaBoundaryDeg > thetaCritDeg;
+
+      const V = (2 * Math.PI * a / lamUm) * na;
+      const isSingleMode = V < 2.405;
+      const lambdaCutoffNm = ((2 * Math.PI * a * na) / 2.405) * 1000;
+      const approxModes = isSingleMode ? 1 : Math.max(2, Math.round((V * V) / 2));
+
+      let mfdText = '多模態場形';
+      if (isSingleMode && V >= 1.1) {
+        const ratio = 0.65 + 1.619 / Math.pow(V, 1.5) + 2.879 / Math.pow(V, 6);
+        const mfd = 2 * a * ratio;
+        mfdText = `MFD ≈ ${mfd.toFixed(1)} μm`;
+      } else if (isSingleMode) {
+        mfdText = '弱導引（模場極寬）';
+      }
+
+      const delta = (n1 - n2) / n1;
+      // Intermodal dispersion per km (ns/km)
+      const stepIntermodalNsKm = isSingleMode ? 0 : ((n1 * (n1 - n2)) / (n2 * C_SPEED)) * 1e12;
+      const grinIntermodalNsKm = isSingleMode ? 0 : ((n1 * delta * delta) / (8 * C_SPEED)) * 1e12;
+
+      const k1 = (2 * Math.PI * n1) / lamUm;
+      const beta = k1 * Math.sin((thetaBoundaryDeg * Math.PI) / 180);
+      const bounceStepUm = (2 * a) * Math.tan((thetaBoundaryDeg * Math.PI) / 180);
+
+      return {
+        na, thetaAcceptDeg, thetaCritDeg, thetaTRad, thetaBoundaryDeg, isTIR,
+        V, isSingleMode, lambdaCutoffNm, approxModes, mfdText, delta,
+        stepIntermodalNsKm, grinIntermodalNsKm, beta, bounceStepUm
+      };
+    }
+
+    // ==================== CANVAS 1: FIBER RAY OPTICS ====================
+    function drawFiberCanvas(m) {
+      const canvas = document.getElementById('fiberCanvas');
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      const cy = H * 0.5;
+      const fiberStartX = W * 0.24;
+      const fiberEndX = W * 0.96;
+
+      // Scale visual core half-height nicely (between 24px and 72px)
+      const coreHalfH = Math.max(24, Math.min(72, 22 + state.a * 1.6));
+      const cladHalfH = Math.min(H * 0.44, coreHalfH + 46);
+
+      ctx.clearRect(0, 0, W, H);
+
+      // Draw Cladding
+      ctx.fillStyle = 'rgba(30, 58, 138, 0.28)';
+      ctx.fillRect(fiberStartX, cy - cladHalfH, fiberEndX - fiberStartX, cladHalfH * 2);
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(fiberStartX, cy - cladHalfH, fiberEndX - fiberStartX, cladHalfH * 2);
+
+      // Draw Core
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+      ctx.fillRect(fiberStartX, cy - coreHalfH, fiberEndX - fiberStartX, coreHalfH * 2);
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.75)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(fiberStartX, cy - coreHalfH);
+      ctx.lineTo(fiberEndX, cy - coreHalfH);
+      ctx.moveTo(fiberStartX, cy + coreHalfH);
+      ctx.lineTo(fiberEndX, cy + coreHalfH);
+      ctx.stroke();
+
+      // Optical axis dashed line
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+      ctx.setLineDash([5, 5]);
+      ctx.beginPath();
+      ctx.moveTo(16, cy);
+      ctx.lineTo(fiberEndX, cy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Acceptance cone in air (left of fiberStartX)
+      const coneLen = fiberStartX - 24;
+      const coneRad = (Math.min(48, m.thetaAcceptDeg) * Math.PI) / 180;
+      const coneDy = Math.min(H * 0.44, Math.tan(coneRad) * coneLen);
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.10)';
+      ctx.beginPath();
+      ctx.moveTo(fiberStartX, cy);
+      ctx.lineTo(fiberStartX - coneLen, cy - coneDy);
+      ctx.lineTo(fiberStartX - coneLen, cy + coneDy);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(16, 185, 129, 0.45)';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(fiberStartX, cy);
+      ctx.lineTo(fiberStartX - coneLen, cy - coneDy);
+      ctx.moveTo(fiberStartX, cy);
+      ctx.lineTo(fiberStartX - coneLen, cy + coneDy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Laser color
+      const beamCol = wavelengthToColor(state.lambda).hex;
+
+      // Incoming ray in air
+      const inRad = (state.theta * Math.PI) / 180;
+      const inStartX = fiberStartX - coneLen;
+      const inStartY = cy + Math.min(H * 0.45, Math.tan(inRad) * coneLen);
+
+      ctx.strokeStyle = beamCol;
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = beamCol;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.moveTo(inStartX, inStartY);
+      ctx.lineTo(fiberStartX, cy);
+      ctx.stroke();
+
+      // Refracted ray inside core (exaggerate internal angle slightly for clear classroom visibility while preserving TIR physics!)
+      const internalAngleFromAxis = Math.max(0.06, Math.min(0.65, m.thetaTRad * 2.2));
+      let curX = fiberStartX;
+      let curY = cy;
+      let dirY = -1; // going up first
+      const dxHalf = coreHalfH / Math.tan(internalAngleFromAxis);
+
+      ctx.beginPath();
+      ctx.moveTo(curX, curY);
+
+      if (m.isTIR) {
+        // Total Internal Reflection bounces
+        let firstHitX = curX + dxHalf;
+        if (firstHitX >= fiberEndX) {
+          ctx.lineTo(fiberEndX, cy - (fiberEndX - curX) * Math.tan(internalAngleFromAxis));
+        } else {
+          ctx.lineTo(firstHitX, cy - coreHalfH);
+          curX = firstHitX;
+          curY = cy - coreHalfH;
+          dirY = 1;
+          const dxFull = (2 * coreHalfH) / Math.tan(internalAngleFromAxis);
+          let bounces = 0;
+          while (curX < fiberEndX && bounces < 30) {
+            const nextX = curX + dxFull;
+            if (nextX >= fiberEndX) {
+              const rem = fiberEndX - curX;
+              ctx.lineTo(fiberEndX, curY + dirY * rem * Math.tan(internalAngleFromAxis));
+              break;
+            }
+            curY = dirY > 0 ? cy + coreHalfH : cy - coreHalfH;
+            ctx.lineTo(nextX, curY);
+            curX = nextX;
+            dirY *= -1;
+            bounces++;
+          }
+        }
+        ctx.stroke();
+      } else {
+        // Fails TIR -> leaks into cladding!
+        const hitX = Math.min(fiberEndX, curX + dxHalf);
+        const hitY = cy - (hitX - curX) * Math.tan(internalAngleFromAxis);
+        ctx.lineTo(hitX, hitY);
+        ctx.stroke();
+
+        // Refracted escaping ray in cladding
+        if (hitX < fiberEndX) {
+          ctx.shadowBlur = 4;
+          ctx.strokeStyle = 'rgba(251, 113, 133, 0.85)';
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath();
+          ctx.moveTo(hitX, hitY);
+          const escapeSlope = Math.tan(internalAngleFromAxis * 0.55);
+          const escEndX = Math.min(fiberEndX, hitX + (cladHalfH - coreHalfH + 20) / Math.max(0.15, escapeSlope));
+          ctx.lineTo(escEndX, hitY - (escEndX - hitX) * escapeSlope);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+
+      // Labels
+      ctx.shadowBlur = 0;
+      ctx.font = '600 11px Inter, "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('空氣 (n₀ = 1.0)', 14, 22);
+      ctx.fillText(`接受角錐 θₐ = ${m.thetaAcceptDeg.toFixed(1)}°`, 14, H - 14);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText(`纖核 Core (n₁ = ${state.n1.toFixed(3)}, a = ${state.a.toFixed(1)} μm)`, fiberStartX + 10, cy - coreHalfH + 16);
+      ctx.fillStyle = '#93c5fd';
+      ctx.fillText(`包層 Cladding (n₂ = ${state.n2.toFixed(3)})`, fiberStartX + 10, cy - cladHalfH + 15);
+    }
+
+    // ==================== CANVAS 2: PLANAR WAVEGUIDE EVANESCENT FIELD ====================
+    function drawWaveguideCanvas(wg) {
+      const canvas = document.getElementById('waveguideCanvas');
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) return;
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = rect.width * dpr;
+      canvas.height = rect.height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+
+      const W = rect.width;
+      const H = rect.height;
+      ctx.clearRect(0, 0, W, H);
+
+      const mode = wg.modes[Math.min(state.selectedMode, wg.modes.length - 1)];
+      if (!mode) return;
+
+      const a = state.a;
+      const xMax = Math.max(a * 2.6, a + mode.deltaUm * 2.8);
+      const padL = 48;
+      const padR = 24;
+      const padT = 26;
+      const padB = 34;
+      const plotW = W - padL - padR;
+      const plotH = H - padT - padB;
+      const midY = padT + plotH * 0.5;
+
+      const mapX = (x) => padL + ((x + xMax) / (2 * xMax)) * plotW;
+      const mapY = (ey) => midY - ey * (plotH * 0.40);
+
+      // Core shaded region [-a, +a]
+      const coreLeft = mapX(-a);
+      const coreRight = mapX(a);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.fillRect(coreLeft, padT, coreRight - coreLeft, plotH);
+
+      // Penetration depth bands [a, a+delta] and [-a-delta, -a]
+      const deltaRight = Math.min(padL + plotW, mapX(a + mode.deltaUm));
+      const deltaLeft = Math.max(padL, mapX(-a - mode.deltaUm));
+      ctx.fillStyle = 'rgba(245, 158, 11, 0.13)';
+      ctx.fillRect(coreRight, padT, deltaRight - coreRight, plotH);
+      ctx.fillRect(deltaLeft, padT, coreLeft - deltaLeft, plotH);
+
+      // Boundaries x = -a, x = +a
+      ctx.strokeStyle = 'rgba(56, 189, 248, 0.7)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(coreLeft, padT);
+      ctx.lineTo(coreLeft, padT + plotH);
+      ctx.moveTo(coreRight, padT);
+      ctx.lineTo(coreRight, padT + plotH);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Zero axis
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padL, midY);
+      ctx.lineTo(padL + plotW, midY);
+      ctx.stroke();
+
+      // Compute E_y(x)
+      const isEven = mode.m % 2 === 0;
+      const boundaryVal = isEven ? Math.cos(mode.kappa * a) : Math.sin(mode.kappa * a);
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.8;
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+
+      const steps = 260;
+      for (let i = 0; i <= steps; i++) {
+        const x = -xMax + (2 * xMax * i) / steps;
+        let ey = 0;
+        if (Math.abs(x) <= a) {
+          ey = isEven ? Math.cos(mode.kappa * x) : Math.sin(mode.kappa * x);
+        } else if (x > a) {
+          ey = boundaryVal * Math.exp(-mode.alpha2 * (x - a));
+        } else {
+          const leftB = isEven ? boundaryVal : -boundaryVal;
+          ey = leftB * Math.exp(-mode.alpha2 * (-a - x));
+        }
+        const px = mapX(x);
+        const py = mapY(ey);
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+
+      // Labels
+      ctx.font = '600 11px Inter, "Noto Sans TC", sans-serif';
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('Core (-a ~ +a)', (coreLeft + coreRight) / 2 - 38, padT + 15);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fillText(`漸逝穿透 δ = ${mode.deltaUm.toFixed(2)} μm`, Math.min(W - 145, coreRight + 6), padT + 15);
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText('E_y(x)', 8, padT + 14);
+      ctx.fillText(`-a (-${a.toFixed(1)} μm)`, coreLeft - 32, H - 10);
+      ctx.fillText(`+a (+${a.toFixed(1)} μm)`, coreRight - 28, H - 10);
+    }
+
+    // ==================== CHART 3: CHROMATIC DISPERSION ====================
+    function renderDispersionPanel(m) {
+      const L = state.lengthKm;
+      const dLam = state.dLambdaNm;
+      const D = silicaChromaticD(state.lambda); // ps/(nm*km)
+
+      // Chromatic pulse broadening (ns)
+      const dtChromNs = (Math.abs(D) * dLam * L) / 1000;
+      const dtStepInterNs = m.stepIntermodalNsKm * L;
+      const dtGrinInterNs = m.grinIntermodalNsKm * L;
+
+      const dtStepTotal = Math.sqrt(dtChromNs * dtChromNs + dtStepInterNs * dtStepInterNs);
+      const dtGrinTotal = Math.sqrt(dtChromNs * dtChromNs + dtGrinInterNs * dtGrinInterNs);
+
+      // Approx max RZ/NRZ bit rate B ≈ 0.25 / dt (in Mbps if dt in ns -> 250 / dt)
+      const fmtRate = (dtNs) => {
+        if (dtNs <= 0.001) return '> 100 Gbps';
+        const mbps = 250 / dtNs;
+        return mbps >= 1000 ? `≈ ${(mbps / 1000).toFixed(2)} Gbps` : `≈ ${Math.round(mbps)} Mbps`;
+      };
+
+      document.getElementById('disp-step-total').textContent = `${dtStepTotal.toFixed(2)} ns`;
+      document.getElementById('disp-step-bw').textContent = `估算最高速率：${fmtRate(dtStepTotal)}`;
+      document.getElementById('disp-grin-total').textContent = `${dtGrinTotal.toFixed(2)} ns`;
+      document.getElementById('disp-grin-bw').textContent = `估算最高速率：${fmtRate(dtGrinTotal)}`;
+      document.getElementById('disp-chromatic-d').textContent = `${D >= 0 ? '+' : ''}${D.toFixed(1)} ps/(nm·km)`;
+
+      if (typeof Chart === 'undefined') return;
+      const wavelengths = [];
+      const dValues = [];
+      for (let wl = 1200; wl <= 1650; wl += 25) {
+        wavelengths.push(`${wl} nm`);
+        dValues.push(Number(silicaChromaticD(wl).toFixed(2)));
+      }
+      const ctx = document.getElementById('dispersionChart').getContext('2d');
+      if (dispersionChart) {
+        dispersionChart.data.labels = wavelengths;
+        dispersionChart.data.datasets[0].data = dValues;
+        dispersionChart.update();
+      } else {
+        dispersionChart = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: wavelengths,
+            datasets: [{
+              label: '矽氧光纖總色度色散 D(λ) [ps/(nm·km)]',
+              data: dValues,
+              borderColor: '#1d4ed8',
+              backgroundColor: 'rgba(29, 78, 216, 0.08)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 3
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: true, position: 'top' } },
+            scales: {
+              y: { title: { display: true, text: 'D [ps/(nm·km)]' }, grid: { color: '#e2e8f0' } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+    }
+
+    // ==================== MAIN UPDATE ====================
+    function updateAll() {
+      // Enforce n2 < n1
+      if (state.n2 >= state.n1) {
+        state.n2 = Number((state.n1 - 0.002).toFixed(3));
+        document.getElementById('slider-n2').value = String(state.n2);
+      }
+
+      const m = computeMetrics();
+      const wg = solvePlanarTEModes(state.n1, state.n2, state.a, state.lambda);
+      if (state.selectedMode >= wg.modes.length) state.selectedMode = 0;
+
+      // Update slider readouts
+      document.getElementById('val-n1').textContent = state.n1.toFixed(3);
+      document.getElementById('val-n2').textContent = state.n2.toFixed(3);
+      document.getElementById('val-a').textContent = `${state.a.toFixed(1)} μm`;
+      document.getElementById('val-lambda').textContent = `${state.lambda} nm`;
+      document.getElementById('val-theta').textContent = `${state.theta.toFixed(1)}°`;
+      document.getElementById('val-length').textContent = `${state.lengthKm} km`;
+      document.getElementById('val-dlambda').textContent = `${state.dLambdaNm.toFixed(1)} nm`;
+
+      const wlInfo = wavelengthToColor(state.lambda);
+      document.getElementById('wavelength-dot').style.backgroundColor = wlInfo.hex;
+      document.getElementById('wavelength-band').textContent = wlInfo.label;
+
+      // Update formula box
+      document.getElementById('eq-na').textContent = m.na.toFixed(3);
+      document.getElementById('eq-v').textContent = m.V.toFixed(3);
+      document.getElementById('eq-tc').textContent = `${m.thetaCritDeg.toFixed(2)}°`;
+      document.getElementById('eq-lc').textContent = `${Math.round(m.lambdaCutoffNm)} nm`;
+
+      // Update KPI strip
+      document.getElementById('kpi-na').textContent = m.na.toFixed(3);
+      document.getElementById('kpi-ta').textContent = `接受角 θₐ = ${m.thetaAcceptDeg.toFixed(2)}°`;
+      document.getElementById('kpi-v').textContent = m.V.toFixed(3);
+      document.getElementById('kpi-v-status').textContent = m.isSingleMode ? 'V < 2.405（單模）' : 'V ≥ 2.405（多模）';
+      document.getElementById('kpi-v-status').className = `text-[11px] font-semibold ${m.isSingleMode ? 'text-emerald-700' : 'text-amber-700'}`;
+      document.getElementById('kpi-modes').textContent = m.approxModes.toLocaleString();
+      document.getElementById('kpi-mfd').textContent = m.mfdText;
+      document.getElementById('kpi-delta').textContent = `${(m.delta * 100).toFixed(2)}%`;
+      document.getElementById('kpi-disp').textContent = `模間色散 ${m.stepIntermodalNsKm.toFixed(1)} ns/km`;
+
+      // Header regime badge
+      const badge = document.getElementById('regime-badge');
+      badge.textContent = m.isSingleMode ? '單模態 (SMF)' : `多模態 (MMF・約 ${m.approxModes} 模)`;
+      badge.className = `px-3 py-1.5 rounded-full text-xs font-bold border ${
+        m.isSingleMode ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-amber-50 text-amber-800 border-amber-200'
+      }`;
+
+      // Fiber ray panel readouts
+      const tirPill = document.getElementById('tir-pill');
+      const thetaHint = document.getElementById('theta-hint');
+      if (m.isTIR) {
+        tirPill.textContent = '全反射導引中 (θ > θ_c)';
+        tirPill.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800';
+        thetaHint.textContent = '滿足全反射';
+        thetaHint.className = 'font-semibold text-emerald-700';
+      } else {
+        tirPill.textContent = '未達全反射・光能漏出包層 (θ ≤ θ_c)';
+        tirPill.className = 'px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800';
+        thetaHint.textContent = '超過接受角 θₐ！';
+        thetaHint.className = 'font-semibold text-rose-600';
+      }
+      document.getElementById('ray-angles').textContent = `θ = ${m.thetaBoundaryDeg.toFixed(2)}° ${m.isTIR ? '>' : '≤'} θ_c = ${m.thetaCritDeg.toFixed(2)}°`;
+      document.getElementById('ray-bounce').textContent = `${m.bounceStepUm.toFixed(1)} μm / bounce`;
+      document.getElementById('ray-beta').textContent = `${m.beta.toFixed(3)} rad/μm`;
+
+      // Waveguide mode chips & readouts
+      document.getElementById('wg-mode-count').textContent = `共 ${wg.totalModes} 個 TE 導引模態（Vₘ = mπ/2）`;
+      const modeRow = document.getElementById('mode-selector-row');
+      modeRow.innerHTML = '';
+      wg.modes.forEach((md, idx) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `px-2.5 py-1 rounded-lg text-xs font-mono-num font-bold border transition ${
+          idx === state.selectedMode ? 'bg-blue-700 text-white border-blue-700' : 'bg-white text-slate-700 border-slate-200 hover:border-blue-500'
+        }`;
+        b.textContent = `TE${md.m}`;
+        b.addEventListener('click', () => {
+          state.selectedMode = idx;
+          updateAll();
+        });
+        modeRow.appendChild(b);
+      });
+
+      const curMd = wg.modes[state.selectedMode];
+      if (curMd) {
+        document.getElementById('wg-cur-mode').textContent = `TE${curMd.m} (${curMd.parity})`;
+        document.getElementById('wg-theta-m').textContent = `${curMd.thetaDeg.toFixed(2)}°`;
+        document.getElementById('wg-delta').textContent = `${curMd.deltaUm.toFixed(2)} μm`;
+        document.getElementById('wg-neff').textContent = curMd.neff.toFixed(4);
+      }
+
+      // Draw active visuals
+      if (state.activeTab === 'fiber') drawFiberCanvas(m);
+      if (state.activeTab === 'waveguide') drawWaveguideCanvas(wg);
+      if (state.activeTab === 'dispersion') renderDispersionPanel(m);
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['fiber', 'waveguide', 'dispersion'].forEach(t => {
+        document.getElementById(`panel-${t}`).classList.toggle('hidden', t !== tabName);
+      });
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === tabName;
+        btn.classList.toggle('tab-active', isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+      requestAnimationFrame(updateAll);
+    }
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      Object.assign(state, p);
+      state.selectedMode = 0;
+      document.getElementById('slider-n1').value = String(p.n1);
+      document.getElementById('slider-n2').value = String(p.n2);
+      document.getElementById('slider-a').value = String(p.a);
+      document.getElementById('slider-lambda').value = String(p.lambda);
+      document.getElementById('slider-theta').value = String(p.theta);
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        const active = btn.dataset.preset === key;
+        btn.classList.toggle('preset-active', active);
+        btn.classList.toggle('bg-white', !active);
+        btn.classList.toggle('text-slate-700', !active);
+      });
+      if (key === 'slab') switchTab('waveguide');
+      else updateAll();
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => applyPreset(btn.dataset.preset));
+      });
+      document.getElementById('btn-reset-params').addEventListener('click', () => applyPreset('smf1550'));
+
+      const bindSlider = (id, field) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          state[field] = Number(e.target.value);
+          updateAll();
+        });
+      };
+      bindSlider('slider-n1', 'n1');
+      bindSlider('slider-n2', 'n2');
+      bindSlider('slider-a', 'a');
+      bindSlider('slider-lambda', 'lambda');
+      bindSlider('slider-theta', 'theta');
+      bindSlider('slider-length', 'lengthKm');
+      bindSlider('slider-dlambda', 'dLambdaNm');
+
+      window.addEventListener('resize', () => requestAnimationFrame(updateAll));
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      updateAll();
+    });
+  </script>
+</body>
+</html>
